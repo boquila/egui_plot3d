@@ -13,7 +13,7 @@ pub(crate) struct Atlas {
 }
 impl Atlas {
     fn id() -> Id {
-        Id::new("egui_plot3d.geometry_atlas.v1")
+        Id::unique("egui_plot3d.geometry_atlas.v1")
     }
     pub fn load(ctx: &Context) -> Self {
         ctx.data_mut(|d| d.remove_temp::<Option<Self>>(Self::id()))

@@ -135,7 +135,7 @@ pub fn inspector(ui: &mut Ui, model: &Model, input: &mut [f64; 2]) -> bool {
             }
             let response = ui.interact(
                 egui::Rect::from_center_size(position, vec2(24.0, 24.0)),
-                ui.id().with(("neuron", layer, j)),
+                ui.scope_id().with(("neuron", layer, j)),
                 Sense::hover(),
             );
             response.on_hover_ui(|ui| {

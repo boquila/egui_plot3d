@@ -296,6 +296,7 @@ fn orbit_pan_zoom_and_plot_state_are_persistent() {
             phase: egui::TouchPhase::Move,
             unit: egui::MouseWheelUnit::Point,
             delta: Vec2::new(0.0, 100.0),
+            source: egui::MouseWheelSource::Unknown,
             modifiers: Modifiers::NONE,
         }],
         basic,
@@ -566,7 +567,7 @@ fn explicit_plot_id_is_global_and_view_aspect_works_from_height() {
     let draw = |ui: &mut egui::Ui, parent, initial| {
         ui.push_id(parent, |ui| {
             let plot = Plot::new("local salt")
-                .id(egui::Id::new("global plot"))
+                .id(egui::Id::unique("global plot"))
                 .height(100.0)
                 .view_aspect(2.0);
             let plot = if initial { plot.camera(camera) } else { plot };
@@ -723,4 +724,64 @@ fn indexed_surfaces_clip_skip_invalid_faces_and_preserve_opacity() {
         }
     }
     assert_eq!(vertices, 6);
+}
+
+#[test]
+fn legend_rows_expose_series_name_and_visibility_to_accessibility() {
+    let ctx = Context::default();
+    ctx.enable_accesskit();
+    let data = [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]];
+    let (_, output) = frame(&ctx, vec![], |ui| {
+        Plot::new("legend names")
+            .width(600.0)
+            .height(400.0)
+            .legend(Legend::default())
+            .show(ui, |p| {
+                p.points(Points::new("Samples", data));
+                p.line(Line::new("Path", data));
+            })
+    });
+    let update = output
+        .platform_output
+        .accesskit_update
+        .expect("accesskit is enabled");
+    let mut rows: Vec<_> = update
+        .nodes
+        .iter()
+        .filter(|(_, node)| node.role() == egui::accesskit::Role::CheckBox)
+        .map(|(_, node)| (node.label().unwrap_or_default().to_owned(), node.toggled()))
+        .collect();
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let shown = Some(egui::accesskit::Toggled::True);
+    assert_eq!(
+        rows,
+        [("Path".to_owned(), shown), ("Samples".to_owned(), shown)]
+    );
+}
+
+#[test]
+fn plot_salt_is_scoped_to_the_parent_ui() {
+    let ctx = Context::default();
+    let camera = Camera {
+        yaw: 1.2,
+        pitch: 0.6,
+        ..Default::default()
+    };
+    let draw = |ui: &mut egui::Ui, parent: &str, salt: &str, initial: bool| {
+        ui.push_id(parent, |ui| {
+            let plot = Plot::new(salt).height(100.0);
+            let plot = if initial { plot.camera(camera) } else { plot };
+            plot.show(ui, |_| ())
+        })
+        .inner
+    };
+    frame(&ctx, vec![], |ui| draw(ui, "first parent", "salt", true));
+    let (same, _) = frame(&ctx, vec![], |ui| draw(ui, "first parent", "salt", false));
+    assert_eq!(same.transform.camera(), camera);
+    let (other_parent, _) = frame(&ctx, vec![], |ui| draw(ui, "other parent", "salt", false));
+    assert_eq!(other_parent.transform.camera(), Camera::default());
+    let (other_salt, _) = frame(&ctx, vec![], |ui| {
+        draw(ui, "first parent", "other salt", false)
+    });
+    assert_eq!(other_salt.transform.camera(), Camera::default());
 }

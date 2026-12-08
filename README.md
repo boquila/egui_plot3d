@@ -11,6 +11,13 @@ Immediate mode 3D plotting library for [`egui`](https://github.com/emilk/egui), 
 
 [Live demo](https://boquila.org/egui_plot3d/) · [API examples](https://github.com/boquila/egui_plot3d/blob/main/src/lib.rs) · [Gallery source](https://github.com/boquila/egui_plot3d/tree/main/examples/demo/src)
 
+## Compatibility
+
+| egui_plot3d | egui |
+| --- | --- |
+| 0.2 | 0.38 |
+| 0.1 | 0.36 |
+
 ## Testing
 
 - Locally: `cargo run --release -p egui_plot3d_demo`

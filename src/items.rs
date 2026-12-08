@@ -21,9 +21,9 @@ pub enum MarkerShape {
 pub trait PlotItem {
     /// Displayed legend/hover name. Empty names omit the legend entry.
     fn name(&self) -> &str;
-    /// Stable item ID; defaults to hashing the name.
+    /// Stable item ID; defaults to `Id::unique(self.name())`.
     fn id(&self) -> Id {
-        Id::new(self.name())
+        Id::unique(self.name())
     }
     /// Fixed item color, or `None` to use the automatic palette.
     fn color(&self) -> Option<Color32> {
@@ -74,7 +74,7 @@ impl Style {
     fn new(name: impl Into<String>) -> Self {
         let name = name.into();
         Self {
-            id: Id::new(&name),
+            id: Id::unique(&name),
             name,
             color: None,
             highlight: false,
@@ -92,9 +92,10 @@ macro_rules! style_methods {
             self.style.name = name.to_string();
             self
         }
-        /// Override the item ID. Use distinct stable IDs for series sharing a displayed name.
-        pub fn id(mut self, id: impl egui::AsId) -> Self {
-            self.style.id = Id::new(id);
+        /// Override the item ID with `Id::unique(id)`. Use distinct stable IDs for series
+        /// sharing a displayed name.
+        pub fn id(mut self, id: impl std::hash::Hash + std::fmt::Debug) -> Self {
+            self.style.id = Id::unique(id);
             self
         }
         /// Set a fixed series color instead of the automatic palette.

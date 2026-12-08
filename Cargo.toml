@@ -1,9 +1,11 @@
 [package]
 name = "egui_plot3d"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Immediate mode 3D plots for egui"
+keywords = ["egui", "plot", "plotting", "3d", "visualization"]
+categories = ["visualization", "gui", "graphics"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/boquila/egui_plot3d"
 homepage = "https://boquila.org/egui_plot3d/"
@@ -16,10 +18,10 @@ members = ["examples/demo"]
 resolver = "2"
 
 [dependencies]
-egui = { version = "0.36.2", default-features = false }
+egui = { version = "0.38.0", default-features = false }
 
 [dev-dependencies]
-egui = { version = "0.36.2", features = ["default_fonts"] }
+egui = { version = "0.38.0", features = ["default_fonts"] }
 
 [[bench]]
 name = "render"

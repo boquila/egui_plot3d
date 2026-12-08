@@ -2,7 +2,7 @@ use crate::{
     Arrows, Camera, Line, PlotBounds, PlotItem, PlotItemContext, PlotPoint, PlotTransform, Points,
     Polygon, Projection, Text, render,
 };
-use egui::{Color32, Id, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2};
+use egui::{Color32, Id, IdSalt, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2};
 use std::collections::HashSet;
 
 type LabelFormatter<'a> = Box<dyn Fn(&HoveredPoint) -> Option<String> + 'a>;
@@ -87,7 +87,7 @@ struct PlotMemory {
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct RenderKey {
-    revision: Id,
+    revision: u64,
     transform: PlotTransform,
     clip: Rect,
     pixels_per_point: f32,
@@ -99,7 +99,7 @@ pub(crate) struct RenderKey {
 
 /// Build a plot every frame; camera and legend state persist under its ID.
 pub struct Plot<'label> {
-    id: Id,
+    id_salt: IdSalt,
     explicit_id: Option<Id>,
     width: Option<f32>,
     height: Option<f32>,
@@ -128,14 +128,14 @@ pub struct Plot<'label> {
     includes: PlotBounds,
     depth_cue: bool,
     label_formatter: Option<LabelFormatter<'label>>,
-    cache_revision: Option<Id>,
+    cache_revision: Option<u64>,
     capture_picking: bool,
 }
 impl<'label> Plot<'label> {
     /// Create a plot with an ID salt scoped to its parent UI. Use distinct stable salts for separate plots.
-    pub fn new(id_source: impl egui::AsId) -> Self {
+    pub fn new(id_salt: impl egui::AsIdSalt) -> Self {
         Self {
-            id: Id::new(id_source),
+            id_salt: IdSalt::new(id_salt),
             explicit_id: None,
             width: None,
             height: None,
@@ -168,7 +168,8 @@ impl<'label> Plot<'label> {
             capture_picking: false,
         }
     }
-    /// Override the plot's ID with a globally unique ID, independent of its parent UI.
+    /// Override the plot's ID with a globally unique ID such as `Id::unique("main plot")`,
+    /// independent of its parent UI.
     pub fn id(mut self, id: Id) -> Self {
         self.explicit_id = Some(id);
         self
@@ -181,8 +182,8 @@ impl<'label> Plot<'label> {
     ///
     /// Omit this for continuously changing data. Pair with [`PointBuffer`](crate::PointBuffer)
     /// or explicit bounds to avoid scanning coordinates during auto-fitting.
-    pub fn cache_revision(mut self, revision: impl egui::AsId) -> Self {
-        self.cache_revision = Some(Id::new(revision));
+    pub fn cache_revision(mut self, revision: impl std::hash::Hash) -> Self {
+        self.cache_revision = Some(egui::util::hash(revision));
         self
     }
     /// Return a spatial query snapshot for custom picking and surface visibility
@@ -391,7 +392,7 @@ impl<'label> Plot<'label> {
     ) -> PlotResponse<R> {
         let id = self
             .explicit_id
-            .unwrap_or_else(|| ui.make_persistent_id(self.id));
+            .unwrap_or_else(|| ui.make_persistent_id(self.id_salt));
         let mut memory = ui
             .ctx()
             .data_mut(|d| d.get_temp::<PlotMemory>(id))
@@ -684,6 +685,15 @@ impl<'label> Plot<'label> {
                         egui::FontId::proportional(12.0),
                         c,
                     );
+                    let shown = !memory.hidden.contains(&item.id());
+                    hit.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::CheckBox,
+                            ui.is_enabled(),
+                            shown,
+                            item.name(),
+                        )
+                    });
                     hit.on_hover_text("Click to hide or show this series");
                 }
             }
